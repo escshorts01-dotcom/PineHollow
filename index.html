@@ -25,7 +25,6 @@
 .adbtn .play{width:0;height:0;border-left:9px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent}
 .adbtn.gold{margin:4px 0 10px}
 #netChip{position:absolute;left:50%;top:58px;transform:translateX(-50%);font:600 12px/1 var(--font);letter-spacing:.02em;color:var(--ink);background:rgba(20,16,30,.45);padding:7px 12px;border-radius:999px;pointer-events:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#inviteHint{position:absolute;right:16px;top:14px;font:600 12px/1 var(--font);color:var(--ink);background:rgba(20,16,30,.45);padding:8px 13px;border-radius:999px;pointer-events:none;opacity:.85}
 #invitePause,#inviteRes{width:100%;margin:4px 0 8px}
 </style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -413,7 +412,7 @@ input[type=range]{width:100%;accent-color:#fff}
     <div class="weapon"><span class="n">Hunting bow</span><span class="s" id="bowState">Arrow nocked</span></div>
     <div id="toast"></div>
     <div id="netChip" hidden></div>
-    <div id="inviteHint" hidden>Press <b>I</b> to copy an invite link</div>
+
     <div id="xpPop"></div>
     <div id="levelup"><span class="badge" id="levelupNum">2</span><div><b>Level up</b><span>Keep the kills coming</span></div></div>
     <div id="deathcard" hidden><div class="t" id="deathTitle">Killed</div><div class="d" id="deathDetail"></div></div>
@@ -573,7 +572,7 @@ input[type=range]{width:100%;accent-color:#fff}
       <form id="hostForm" autocomplete="off">
         <div class="field"><label for="hsName">Server name</label><input type="text" id="hsName" maxlength="28" spellcheck="false"></div>
         <fieldset class="field"><legend>Map</legend><div class="seg"><label><input type="radio" name="hsMap" value="forest" checked><span>Forest</span></label><label><input type="radio" name="hsMap" value="desert"><span>Desert</span></label></div></fieldset>
-        <fieldset class="field"><legend>Max players</legend><div class="seg"><label><input type="radio" name="hsMax" value="2"><span>2</span></label><label><input type="radio" name="hsMax" value="4"><span>4</span></label><label><input type="radio" name="hsMax" value="6"><span>6</span></label><label><input type="radio" name="hsMax" value="8" checked><span>8</span></label></div></fieldset>
+        <fieldset class="field"><legend>Max players</legend><div class="seg"><label><input type="radio" name="hsMax" value="8"><span>8</span></label><label><input type="radio" name="hsMax" value="15"><span>15</span></label><label><input type="radio" name="hsMax" value="20" checked><span>20</span></label></div></fieldset>
         <fieldset class="field"><legend>Round length</legend><div class="seg"><label><input type="radio" name="hsLen" value="5"><span>5 min</span></label><label><input type="radio" name="hsLen" value="8" checked><span>8 min</span></label><label><input type="radio" name="hsLen" value="10"><span>10 min</span></label><label><input type="radio" name="hsLen" value="15"><span>15 min</span></label></div></fieldset>
         <fieldset class="field"><legend>Bots fill empty spots</legend><div class="seg"><label><input type="radio" name="hsBots" value="on" checked><span>On</span></label><label><input type="radio" name="hsBots" value="off"><span>Off</span></label></div></fieldset>
         <div class="field"><label for="hsPw">Password <span class="opt">(optional)</span></label><input type="password" id="hsPw" maxlength="20" placeholder="Leave empty for a public server"></div>
@@ -765,8 +764,8 @@ const DIFF = {
   normal: { sigma: 0.042, turn: 5.0, drawMul: 1.15, hold: [0.25, 0.7], pause: [0.3, 0.9], react: [0.35, 0.7], lead: 0.8, view: 70 },
   hard:   { sigma: 0.022, turn: 7.5, drawMul: 1.0,  hold: [0.1, 0.4],  pause: [0.1, 0.5], react: [0.2, 0.4],  lead: 1.0, view: 85 }
 };
-const BOT_NAMES = ['Rook','Thistle','Brandt','Sorrel','Hask','Wren','Odalys','Bjorn','Ketch','Marlow','Juniper','Fenn','Isolde','Corvin','Tamsin','Rurik'];
-const MALE_NAMES = { Rook: 1, Brandt: 1, Hask: 1, Bjorn: 1, Ketch: 1, Marlow: 1, Fenn: 1, Corvin: 1, Rurik: 1 };
+const BOT_NAMES = ['Rook','Thistle','Brandt','Sorrel','Hask','Wren','Odalys','Bjorn','Ketch','Marlow','Juniper','Fenn','Isolde','Corvin','Tamsin','Rurik','Ashby','Briar','Hollis','Sable'];
+const MALE_NAMES = { Rook: 1, Brandt: 1, Hask: 1, Bjorn: 1, Ketch: 1, Marlow: 1, Fenn: 1, Corvin: 1, Rurik: 1, Ashby: 1, Hollis: 1 };
 const BAND = [0xe2a93b,0xd0432f,0x4f8fd6,0xb9d86a,0xc274d6,0x49c3b6,0xe57f3a,0xdedede,0xd65a8e,0x9a8cf0];
 const SKIN = [0xe2a47c,0xc98a62,0xf0b890,0x9a6a48];
 const LOOKS = [
@@ -2744,7 +2743,7 @@ function makeActor(name, isBot, ci){
 }
 const player = makeActor(settings.name, false, 0);
 actors.push(player);
-for (let i = 0; i < 15; i++) actors.push(makeActor(BOT_NAMES[i], true, i + 1));
+for (let i = 0; i < 19; i++) actors.push(makeActor(BOT_NAMES[i], true, i + 1));
 
 function findSpawn(self){
   let bx = 0, bz = 20, bs = -1;
@@ -3359,7 +3358,7 @@ function updateNote(){
   const om = document.querySelector('input[name="online"]:checked'), online = NET.avail && (!om || om.value !== 'off');
   $('botsField').hidden = online;
   $('lobbyNote').textContent = online
-    ? 'Quick match drops you into a live match of up to 16 players on this map; bots keep it busy until it fills up. Or pick a server from the list, or host your own with your own rules.'
+    ? 'Quick match drops you into a live match of up to 16 players on this map (hosted servers take up to 20); bots keep it busy until it fills up. Or pick a server from the list, or host your own with your own rules.'
     : 'Practice: the other ' + n + ' archers are bots. Matches last 8 minutes and the most kills wins.';
   $('playBtn').textContent = online ? 'Quick match' : 'Play practice';
   $('serverRow').hidden = !NET.avail;
@@ -3911,9 +3910,9 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(app);
    moves their own archer and judges their own arrow hits, which the host turns into damage for everyone.
    Rooms are found by name through the free PeerJS cloud; every player also has a personal peer id, so when the
    host drops, the earliest joiner takes over and the rest reconnect to them. Bots fill every empty spot. */
-const NET_SLOTS = 16, NET_FILL = 10, NET_MATCH = 480, NET_LATE = 60;   // up to 16 players; bots top a match up to 10 archers; 8-minute rounds; no joining in the last minute
+const NET_SLOTS = 20, NET_QUICK = 16, NET_FILL = 10, NET_MATCH = 480, NET_LATE = 60;   // servers up to 20 players, quick matches 16; bots top a match up to 10 archers; 8-minute rounds; no joining in the last minute
 // how a room is set up: quick-match rooms use the defaults, hosted servers pick their own
-function netDefaultCfg(){ return { name: '', map: MAP_ID, len: NET_MATCH, max: NET_SLOTS, bots: true, pw: '', custom: false }; }
+function netDefaultCfg(){ return { name: '', map: MAP_ID, len: NET_MATCH, max: NET_QUICK, bots: true, pw: '', custom: false }; }
 const NET = {
   avail: typeof window.Peer === 'function', on: false, host: false, me: null, roomPeer: null, roomId: '', base: '', mySlot: 0, myJ: 0,
   cfg: null, joinPw: '', slots: [], hostConn: null, hostId: '', lastHost: 0, sendT: 0, snapT: 0, scoreT: 0, joinN: 0, busy: false, cancel: false, claimT: 0, migrating: false
@@ -4432,7 +4431,7 @@ function hsOpen(){
 function hsClose(){ $('hostPanel').hidden = true; cgBanner(mode === 'menu'); }
 async function hsStart(){
   const f = $('hostForm'), v = function(n){ const el = f.querySelector('input[name="' + n + '"]:checked'); return el ? el.value : null; };
-  const cfg = { custom: true, name: ($('hsName').value || 'Pine Hollow server').trim().slice(0, 28), max: +(v('hsMax') || 8), len: +(v('hsLen') || 8) * 60, bots: v('hsBots') !== 'off', pw: $('hsPw').value.trim().slice(0, 20) };
+  const cfg = { custom: true, name: ($('hsName').value || 'Pine Hollow server').trim().slice(0, 28), max: Math.min(NET_SLOTS, +(v('hsMax') || 20)), len: +(v('hsLen') || 8) * 60, bots: v('hsBots') !== 'off', pw: $('hsPw').value.trim().slice(0, 20) };
   const map = v('hsMap') || 'forest';
   initAudio(); netLeave(); NET.cancel = false; NET.busy = true;
   const run = NET.run = (NET.run || 0) + 1;
