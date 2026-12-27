@@ -2,6 +2,20 @@
 #adminBtn,#admin{display:none!important}
 #netStatus{z-index:8}
 #browser,#hostPanel{z-index:7}
+#namePrompt{z-index:9}
+#lbPanel{z-index:7}
+#lbList{display:flex;flex-direction:column;gap:4px;max-height:min(44vh,400px);overflow-y:auto;margin:-6px 0}
+.lbrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto 90px;gap:10px;align-items:center;padding:9px 14px;border-radius:14px;background:rgba(0,0,0,.18);border:1px solid transparent;font:500 14px/1.2 var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
+.lbrow .rk{font-weight:800;color:var(--ink2,rgba(255,255,255,.65))}
+.lbrow .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .sb{font-size:12px;opacity:.6}
+.lbrow .vl{text-align:right;font-weight:800}
+.lbrow.top1 .rk{color:#ffcc5c}.lbrow.top2 .rk{color:#e3e6f0}.lbrow.top3 .rk{color:#f0a36b}
+.lbrow.me{background:rgba(255,204,92,.16);border-color:rgba(255,204,92,.5)}
+#lbMine{font:500 14px/1.4 var(--font);color:var(--ink)}
+@media (max-width:560px){.lbrow .sb{display:none}.lbrow{grid-template-columns:34px minmax(0,1fr) 80px}}
+#npForm{display:flex;flex-direction:column;gap:14px}
+#npErr{color:#ffb4b4;margin:-4px 0 0}
 .btn.small{padding:9px 16px;font-size:14px;width:auto}
 .srvhead,.srv{display:grid;grid-template-columns:minmax(0,2.2fr) 1fr 1.2fr 1fr 24px;gap:10px;align-items:center}
 .srvhead{font:600 12px/1 var(--font);color:var(--muted,rgba(255,255,255,.6));padding:0 14px;letter-spacing:.02em}
@@ -456,6 +470,7 @@ input[type=range]{width:100%;accent-color:#fff}
         <button class="btn" type="submit" id="playBtn">Play</button>
         <div class="btnrow" id="serverRow"><button class="btn ghost" type="button" id="browserBtn">Servers</button><button class="btn ghost" type="button" id="hostBtn">Host server</button></div>
         <div class="btnrow"><button class="btn ghost" type="button" id="lockerBtn">Character</button><button class="btn ghost" type="button" id="chestsBtn">Chests</button></div>
+        <button class="btn ghost" type="button" id="lbBtn">Leaderboards</button>
       </form>
       <p class="note" id="lobbyNote">Matches last 8 minutes and the most kills wins.</p>
       <dl class="keys" id="keysDesktop">
@@ -583,6 +598,27 @@ input[type=range]{width:100%;accent-color:#fff}
       <p class="note">Your server shows up in everyone's server browser. If you leave, another player takes over as host so the match keeps going.</p>
     </div>
   </section>
+  <section class="overlay center" id="lbPanel" hidden>
+    <div class="panel wide">
+      <div class="chesthead"><div><p class="eyebrow">All players</p><h2>Leaderboards</h2></div><button class="btn ghost small" type="button" id="lbRefresh">Refresh</button></div>
+      <div class="seg"><label><input type="radio" name="lbTab" value="kills" checked><span>Most kills</span></label><label><input type="radio" name="lbTab" value="level"><span>Highest level</span></label></div>
+      <div id="lbList"></div>
+      <p class="note" id="lbNote" role="status"></p>
+      <div id="lbMine" hidden></div>
+      <p class="note">Kills from online matches count, bots included. Practice mode doesn't.</p>
+      <button class="btn ghost" type="button" id="lbBack">Back</button>
+    </div>
+  </section>
+  <section class="overlay center" id="namePrompt" hidden>
+    <div class="panel"><div><p class="eyebrow" id="npEyebrow">Before you play online</p><h2>Choose your name</h2></div>
+      <form id="npForm" autocomplete="off">
+        <div class="field"><label for="npName">This is what other players see</label><input type="text" id="npName" maxlength="14" spellcheck="false" placeholder="Your archer name"></div>
+        <p class="note" id="npErr" role="alert" hidden></p>
+        <button class="btn" type="submit">Continue</button>
+        <button class="btn ghost" type="button" id="npCancel">Cancel</button>
+      </form>
+    </div>
+  </section>
   <section class="overlay center" id="netStatus" hidden>
     <div class="panel"><p class="eyebrow">Online</p><h2>Finding a match</h2><div class="spin" aria-hidden="true"></div><p class="note" id="netStatusText" role="status">Connecting…</p>
     <p class="note">Every empty spot is filled by a bot, so the match starts right away.</p>
@@ -594,6 +630,7 @@ input[type=range]{width:100%;accent-color:#fff}
   </section>
 </div>
 
+<script src="config.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
@@ -2997,7 +3034,7 @@ function applyDamage(v, dmg, from, head, dist, hx, hy, hz, dir){
     from.kills++;
     if (from.isBot) { from.xp += XP_KILL + (head ? XP_HEAD : 0) + (dist >= LONG_SHOT ? XP_LONG : 0); while (from.xp >= xpNeed(from.level)) { from.xp -= xpNeed(from.level); from.level++; } }
     pushFeed(from, v, dist, head);
-    if (from === player) { toast((head ? 'Headshot · ' : 'Killed ') + v.name + ' · ' + Math.round(dist) + ' m'); sfx('kill'); killFlash(); addXp(XP_KILL + (head ? XP_HEAD : 0) + (dist >= LONG_SHOT ? XP_LONG : 0), false, COIN_KILL + (head ? COIN_HEAD : 0) + (dist >= LONG_SHOT ? COIN_LONG : 0)); }
+    if (from === player) { lbKill(); toast((head ? 'Headshot · ' : 'Killed ') + v.name + ' · ' + Math.round(dist) + ' m'); sfx('kill'); killFlash(); addXp(XP_KILL + (head ? XP_HEAD : 0) + (dist >= LONG_SHOT ? XP_LONG : 0), false, COIN_KILL + (head ? COIN_HEAD : 0) + (dist >= LONG_SHOT ? COIN_LONG : 0)); }
     if (v === player) { stopDraw(); $('deathTitle').textContent = 'Killed by ' + from.name; deathInfo = Math.round(dist) + ' m' + (head ? ' · headshot' : ''); $('deathcard').hidden = false; }
     hudDirty = true;
   }
@@ -3234,7 +3271,7 @@ function startMatch(){
 }
 function go(){
   netLeave();
-  if (settings.online && NET.avail) { if (MAP_ID !== settings.map) useMap(settings.map); netFindMatch(); }
+  if (settings.online && NET.avail) askName(function(){ if (MAP_ID !== settings.map) useMap(settings.map); netFindMatch(); });
   else startOffline();
 }
 function startOffline(){ setupMatch(false); setMode('play'); requestLock(); }
@@ -3246,7 +3283,7 @@ function lockOrPause(){
   else { setMode('paused'); $('pauseNote').textContent = 'Match found. Press Resume to jump in.'; }
 }
 function resume(){ if (isTouch || freeLook) setMode('play'); else requestLock(); }
-function toMenu(){ netLeave(); if (document.pointerLockElement) document.exitPointerLock(); setupMatch(true); setMode('menu'); }
+function toMenu(){ lbSubmit(); netLeave(); if (document.pointerLockElement) document.exitPointerLock(); setupMatch(true); setMode('menu'); }
 function endMatch(){
   if (match.over) return; match.over = true;
   if (NET.on) netEndMatch();
@@ -3265,7 +3302,7 @@ function endMatch(){
   $('resBody').innerHTML = boardRows(list); $('resBody').closest('table').classList.toggle('many', list.length > 10);
   if (win === player) cgSafe(function(s){ return s.game.happytime(); });
   $('againBtn').textContent = 'Play again';
-  setMode('results'); if (!ups) sfx('end');
+  lbSubmit(); setMode('results'); if (!ups) sfx('end');
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function boardRows(list){
@@ -4367,6 +4404,7 @@ const SB = { run: 0, rows: [], sel: null };
 function sbOpen(){
   if (!NET.avail) return;
   readForm(); saveSettings();
+  if (!validName(settings.name)) { askName(sbOpen); return; }
   $('browser').hidden = false; $('adminBtn').hidden = true; cgBanner(false);
   sbRefresh();
 }
@@ -4424,6 +4462,7 @@ async function netJoinDirect(id, pw, map){
 function hsOpen(){
   if (!NET.avail) return;
   readForm(); saveSettings();
+  if (!validName(settings.name)) { askName(hsOpen); return; }
   const f = $('hostForm'); if (!f.dataset.init) { f.dataset.init = '1'; $('hsName').value = (settings.name && settings.name !== 'You' ? settings.name : 'Archer') + '\u2019s server'; }
   const mr = f.querySelector('input[name="hsMap"][value="' + settings.map + '"]'); if (mr) mr.checked = true;
   $('hostPanel').hidden = false; $('adminBtn').hidden = true; cgBanner(false); $('hsNote').hidden = true;
@@ -4463,8 +4502,122 @@ function cgStartup(){
   // opened from an invite link: straight into that room
   const inv = cgInviteData(); if (!inv || !NET.avail) return;
   try { const q = new URLSearchParams(location.search); ['join', 'pw', 'map'].forEach(function(k){ q.delete(k); }); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (e) {}
-  initAudio(); netJoinDirect(String(inv.rid), inv.pw, inv.map);
+  askName(function(){ initAudio(); netJoinDirect(String(inv.rid), inv.pw, inv.map); }, true);
 }
+// ---- name prompt ----
+let npCb = null;
+function validName(n){ n = String(n || '').trim(); return n.length >= 2 && n.toLowerCase() !== 'you'; }
+function askName(cb, invited){
+  const cur = String(settings.name || '').trim();
+  if (!invited && validName(cur)) { cb(); return; }
+  npCb = cb;
+  $('npName').value = validName(cur) ? cur : '';
+  $('npEyebrow').textContent = invited ? 'You were invited to a match' : 'Before you play online';
+  $('npErr').hidden = true; $('namePrompt').hidden = false;
+  setTimeout(function(){ $('npName').focus(); $('npName').select(); }, 60);
+}
+$('npForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const n = $('npName').value.trim().replace(/\s+/g, ' ').slice(0, 14);
+  if (!validName(n)) { $('npErr').textContent = n.toLowerCase() === 'you' ? 'Pick a name other players will see.' : 'Your name needs at least 2 characters.'; $('npErr').hidden = false; $('npName').focus(); return; }
+  settings.name = n; player.name = n; saveSettings(); fillForm();
+  $('namePrompt').hidden = true;
+  const c = npCb; npCb = null; if (c) c();
+});
+$('npCancel').addEventListener('click', function(){ $('namePrompt').hidden = true; npCb = null; });
+// ---- leaderboards: an online table of most kills and highest level ----
+// Kills from online matches count (bots included, practice does not). Settings live in config.js.
+const LB = (function(){
+  const c = window.PH_LEADERBOARD || {}, url = String(c.url || '').replace(/\/+$/, ''), key = String(c.key || '');
+  return { on: !!(url && key), url: url, key: key, busy: false, tab: 'kills', run: 0 };
+})();
+const LB_KEY = 'pinehollow.leaderboard.v1';
+const lbMe = (function(){
+  let d = null; try { d = JSON.parse(STORE.get(LB_KEY) || 'null'); } catch (e) {}
+  if (!d || typeof d.pid !== 'string' || !/^[0-9a-f-]{36}$/.test(d.pid)) {
+    const r = function(){ return Math.floor(Math.random() * 16).toString(16); };
+    let id = ''; for (let i = 0; i < 36; i++) id += (i === 8 || i === 13 || i === 18 || i === 23) ? '-' : i === 14 ? '4' : i === 19 ? '89ab'[Math.floor(Math.random() * 4)] : r();
+    try { if (window.crypto && crypto.randomUUID) id = crypto.randomUUID(); } catch (e) {}
+    d = { pid: id, pending: 0, last: 0 };
+  }
+  d.pending = Math.max(0, d.pending | 0);
+  return d;
+})();
+function lbSave(){ STORE.set(LB_KEY, JSON.stringify(lbMe)); }
+lbSave();
+function lbHeaders(extra){
+  const h = { apikey: LB.key, 'Content-Type': 'application/json' };
+  if (!/^sb_/.test(LB.key)) h.Authorization = 'Bearer ' + LB.key;   // older "anon" keys go in both headers
+  return Object.assign(h, extra || {});
+}
+function lbKill(){ if (!NET.on) return; lbMe.pending++; lbSave(); }
+// send what has piled up; the server only takes one update every 20 seconds per player, so wait if we sent recently
+function lbSubmit(){
+  if (!LB.on || LB.busy || !validName(settings.name)) return;
+  if (Date.now() - (lbMe.last || 0) < 25000) {
+    if (lbMe.pending > 0 && !LB.timer) LB.timer = setTimeout(function(){ LB.timer = 0; lbSubmit(); }, 26000 - (Date.now() - lbMe.last));
+    return;
+  }
+  const sent = Math.min(lbMe.pending, 80);
+  LB.busy = true;
+  fetch(LB.url + '/rest/v1/rpc/submit_score', { method: 'POST', headers: lbHeaders(), body: JSON.stringify({ p_id: lbMe.pid, p_name: settings.name, p_kills: sent, p_level: prog.level, p_xp: prog.xp }) })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(ok){ LB.busy = false; if (ok === 1) { lbMe.pending = Math.max(0, lbMe.pending - sent); lbMe.last = Date.now(); lbSave(); if (lbMe.pending > 0 && !LB.timer) LB.timer = setTimeout(function(){ LB.timer = 0; lbSubmit(); }, 26000); } })
+    .catch(function(){ LB.busy = false; });
+}
+function lbGet(q, extra){ return fetch(LB.url + '/rest/v1/leaderboard?' + q, { headers: lbHeaders(extra) }); }
+function lbOpen(){
+  $('lbPanel').hidden = false; $('adminBtn').hidden = true;
+  const t = document.querySelector('input[name="lbTab"][value="' + LB.tab + '"]'); if (t) t.checked = true;
+  lbLoad();
+}
+function lbClose(){ LB.run++; $('lbPanel').hidden = true; }
+function lbRow(rank, name, val, sub, me){
+  const r = document.createElement('div'); r.className = 'lbrow' + (me ? ' me' : '');
+  r.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="sb"></span><span class="vl"></span>';
+  r.querySelector('.rk').textContent = rank; r.querySelector('.nm').textContent = name; r.querySelector('.sb').textContent = sub; r.querySelector('.vl').textContent = val;
+  if (rank <= 3) r.classList.add('top' + rank);
+  return r;
+}
+async function lbLoad(){
+  const list = $('lbList'), note = $('lbNote'), mine = $('lbMine'), run = ++LB.run, tab = LB.tab;
+  list.textContent = ''; mine.hidden = true;
+  if (!LB.on) { note.textContent = 'Leaderboards are not switched on for this copy of the game yet.'; note.hidden = false; return; }
+  note.textContent = 'Loading…'; note.hidden = false;
+  lbSubmit();
+  const order = tab === 'kills' ? 'kills.desc,level.desc' : 'level.desc,xp.desc,kills.desc';
+  try {
+    const res = await lbGet('select=id,name,kills,level,xp&order=' + order + '&limit=50');
+    if (!res.ok) throw new Error('http ' + res.status);
+    const rows = await res.json();
+    if (run !== LB.run) return;
+    note.hidden = rows.length > 0; note.textContent = rows.length ? '' : 'No one is on the board yet. Play an online match to be the first.';
+    let found = false;
+    rows.forEach(function(r, i){
+      const me = r.id === lbMe.pid; if (me) found = true;
+      list.appendChild(tab === 'kills' ? lbRow(i + 1, r.name, r.kills.toLocaleString(), 'Level ' + r.level, me) : lbRow(i + 1, r.name, 'Level ' + r.level, r.kills.toLocaleString() + ' kills', me));
+    });
+    // where am I, if I'm not in the top 50
+    if (!found) {
+      const mr = await lbGet('select=kills,level,xp&id=eq.' + lbMe.pid);
+      const m = mr.ok ? (await mr.json())[0] : null;
+      if (run !== LB.run) return;
+      if (m) {
+        const f = tab === 'kills' ? 'kills=gt.' + m.kills : 'or=(level.gt.' + m.level + ',and(level.eq.' + m.level + ',xp.gt.' + m.xp + '))';
+        const cr = await lbGet('select=id&' + f, { Prefer: 'count=exact', Range: '0-0' });
+        const total = cr.headers.get('content-range'), ahead = total ? +total.split('/')[1] : NaN;
+        if (run !== LB.run) return;
+        mine.textContent = ''; mine.appendChild(tab === 'kills' ? lbRow(isFinite(ahead) ? ahead + 1 : '–', settings.name, m.kills.toLocaleString(), 'Level ' + m.level, true) : lbRow(isFinite(ahead) ? ahead + 1 : '–', settings.name, 'Level ' + m.level, m.kills.toLocaleString() + ' kills', true));
+        mine.hidden = false;
+      } else { mine.textContent = 'You are not on the board yet: play an online match to get on it.'; mine.hidden = false; }
+    }
+  } catch (e) { if (run === LB.run) { note.textContent = 'Could not load the leaderboard. Check your connection and try again.'; note.hidden = false; } }
+}
+$('lbBtn').addEventListener('click', lbOpen);
+$('lbBack').addEventListener('click', lbClose);
+$('lbRefresh').addEventListener('click', lbLoad);
+document.querySelectorAll('input[name="lbTab"]').forEach(function(el){ el.addEventListener('change', function(){ LB.tab = el.value; lbLoad(); }); });
+
 $('invitePause').addEventListener('click', function(){ cgInvite(this); });
 $('inviteRes').addEventListener('click', function(){ cgInvite(this); });
 // I copies the invite link mid-match without freeing the mouse
@@ -4477,6 +4630,7 @@ function boot(data){
   if (data && data.settings) loadSettings(data.settings);
   initPost(); fillForm(); useMap(settings.map); resize(); setupMatch(true); setMode('menu');
   cgStartup();
+  lbSubmit();
   phStage(100, 'Ready');
   requestAnimationFrame(function(ts){ last = ts / 1000; frame(ts); });
 }
