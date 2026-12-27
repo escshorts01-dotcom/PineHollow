@@ -1,6 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 #adminBtn,#admin{display:none!important}
-#cgBanner{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:16px;z-index:6;overflow:hidden}
 #netStatus{z-index:8}
 #browser,#hostPanel{z-index:7}
 .btn.small{padding:9px 16px;font-size:14px;width:auto}
@@ -17,6 +16,7 @@
 .pwrow{display:flex;gap:8px}.pwrow .btn{width:auto;padding-inline:22px}
 .opt{opacity:.6;font-weight:500}
 #hostForm{display:flex;flex-direction:column;gap:14px}
+.scoretable.many td{padding-block:4px;font-size:13px}
 @media (max-width:560px){.srvhead span:nth-child(4),.srv span:nth-child(4){display:none}.srvhead,.srv{grid-template-columns:minmax(0,2fr) 1fr 1.2fr 20px}}
 #netStatus .panel{text-align:center}
 .spin{width:34px;height:34px;margin:14px auto 4px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--ochre);animation:spin 1s linear infinite}
@@ -457,7 +457,6 @@ input[type=range]{width:100%;accent-color:#fff}
         <button class="btn" type="submit" id="playBtn">Play</button>
         <div class="btnrow" id="serverRow"><button class="btn ghost" type="button" id="browserBtn">Servers</button><button class="btn ghost" type="button" id="hostBtn">Host server</button></div>
         <div class="btnrow"><button class="btn ghost" type="button" id="lockerBtn">Character</button><button class="btn ghost" type="button" id="chestsBtn">Chests</button></div>
-        <button class="btn ghost adbtn" type="button" id="adCoinsMenu" hidden><i class="play"></i><span>Watch an ad · +25 coins</span></button>
       </form>
       <p class="note" id="lobbyNote">Matches last 8 minutes and the most kills wins.</p>
       <dl class="keys" id="keysDesktop">
@@ -506,7 +505,7 @@ input[type=range]{width:100%;accent-color:#fff}
       </div>
       <div class="lvlrow" id="chestResult" role="status" hidden><i class="sw" id="crSw"></i><div class="col"><div class="top"><span id="crName"></span><span id="crRar"></span></div><span class="sub" id="crNote"></span></div></div>
       <p class="note">Each chest holds ten items. Chances: Common 50%, Uncommon 27%, Rare 15%, Epic 6.5%, Mythic 1.5%. A skin you already own gives half the price back.</p>
-      <div class="btnrow"><button class="btn ghost adbtn" type="button" id="adCoinsChest" hidden><i class="play"></i><span>Watch an ad · +25 coins</span></button><button class="btn ghost" type="button" id="chestDone">Back</button></div>
+      <div class="btnrow"><button class="btn ghost" type="button" id="chestDone">Back</button></div>
     </div>
   </section>
 
@@ -553,13 +552,12 @@ input[type=range]{width:100%;accent-color:#fff}
       <div class="lvlrow"><span class="big" id="resXp">+0 XP</span><div class="col"><div class="top"><span id="resLvl">Level 1</span></div><div class="lvlbar"><i id="resFill"></i></div><span class="sub" id="resXpNote"></span></div><span class="coins" title="Coins earned this match"><i class="coin"></i><span id="resCoins">+0</span></span></div>
       <table class="scoretable"><thead><tr><th class="rank">#</th><th>Archer</th><th class="num">Level</th><th class="num">Kills</th><th class="num">Deaths</th></tr></thead><tbody id="resBody"></tbody></table>
       <button class="btn ghost" type="button" id="inviteRes" hidden>Invite friends · copy link</button>
-      <button class="btn adbtn gold" type="button" id="adDouble" hidden><i class="play"></i><span>Watch an ad · double your coins</span></button>
       <div class="btnrow"><button class="btn" type="button" id="againBtn">Play again</button><button class="btn ghost" type="button" id="menuBtn">Change setup</button></div>
     </div>
   </section>
 
   <button type="button" id="adminBtn" hidden>Admin</button>
-  <div id="cgBanner" hidden></div>
+  
   <section class="overlay center" id="browser" hidden>
     <div class="panel wide">
       <div class="chesthead"><div><p class="eyebrow">Online</p><h2>Servers</h2></div><button class="btn ghost small" type="button" id="sbRefresh">Refresh</button></div>
@@ -597,7 +595,6 @@ input[type=range]{width:100%;accent-color:#fff}
   </section>
 </div>
 
-<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
@@ -614,29 +611,15 @@ const app = $('app'), canvas = $('view');
 
 function fatal(msg){ if (window.phLoadFail) window.phLoadFail(); $('menu').hidden = true; $('fatal').hidden = false; if (msg) $('fatalNote').textContent = msg; }
 if (typeof THREE === 'undefined') { fatal('The 3D library did not load. Check your connection and reload the page.'); return; }
-/* CrazyGames SDK: start it before the game so ads, saves and invites are ready; never wait more than 4 seconds */
 function phStage(p, t){ try { if (window.phLoad) window.phLoad(p, t); } catch (e) {} }
-function cgBoot(go){
-  phStage(30, window.CrazyGames ? 'Connecting to CrazyGames…' : 'Getting ready…');
-  let done = false; const fin = function(){ if (done) return; done = true; phStage(45, 'Unpacking the archers and bows…'); setTimeout(go, 30); };
-  setTimeout(fin, 4000);
-  try {
-    const s = window.CrazyGames && window.CrazyGames.SDK;
-    if (!s) { fin(); return; }
-    s.init().then(function(){ try { if (s.environment === 'crazygames' || s.environment === 'local') s.game.loadingStart(); } catch (e) {} fin(); }, fin);
-  } catch (e) { fin(); }
-}
+function bootGame(go){ phStage(30, 'Getting ready\u2026'); setTimeout(function(){ phStage(45, 'Unpacking the archers and bows\u2026'); go(); }, 30); }
 function main(GLTF){
 
-/* saves go to the CrazyGames account when the portal offers it, otherwise this browser */
-const STORE = (function(){
-  let d = null;
-  try { const s = window.CrazyGames && window.CrazyGames.SDK; if (s && s.environment === 'crazygames' && s.data) { s.data.getItem('pinehollow.probe'); d = s.data; } } catch (e) { d = null; }
-  return {
-    get: function(k){ try { if (d) { const v = d.getItem(k); if (v != null) return v; } } catch (e) {} try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set: function(k, v){ try { if (d) d.setItem(k, v); } catch (e) {} try { localStorage.setItem(k, v); } catch (e) {} }
-  };
-})();
+/* progress and settings are saved in this browser */
+const STORE = {
+  get: function(k){ try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: function(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+};
 const isTouch = ('ontouchstart' in window) && window.matchMedia('(pointer: coarse)').matches;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -648,7 +631,7 @@ const RARITY = {
   epic: { name: 'Epic', col: '#b56bff', w: 6.5 }, mythic: { name: 'Mythic', col: '#ffb02e', w: 1.5 },
   admin: { name: 'Admin', col: '#ff5ad6', w: 0 }       // never drops from a chest
 };
-const admin = { unlocked: false, aimbot: false };   // the admin menu is switched off in the CrazyGames build
+const admin = { unlocked: false, aimbot: false };   // the admin menu is switched off in this build
 // One theme gives a bow skin and an arrow skin. glow: the bright parts shine; fx: mythic particle effect.
 const SKIN_THEMES = [
   { id: 'classic', rarity: 'common', bow: 'Classic recurve', arrow: 'Classic arrow', wood: 0x8a4e34, grip: 0x6a4732, light: 0xdcc49a, bone: 0xe9dfcf, stock: true },
@@ -782,8 +765,8 @@ const DIFF = {
   normal: { sigma: 0.042, turn: 5.0, drawMul: 1.15, hold: [0.25, 0.7], pause: [0.3, 0.9], react: [0.35, 0.7], lead: 0.8, view: 70 },
   hard:   { sigma: 0.022, turn: 7.5, drawMul: 1.0,  hold: [0.1, 0.4],  pause: [0.1, 0.5], react: [0.2, 0.4],  lead: 1.0, view: 85 }
 };
-const BOT_NAMES = ['Rook','Thistle','Brandt','Sorrel','Hask','Wren','Odalys','Bjorn','Ketch','Marlow','Juniper'];
-const MALE_NAMES = { Rook: 1, Brandt: 1, Hask: 1, Bjorn: 1, Ketch: 1, Marlow: 1 };
+const BOT_NAMES = ['Rook','Thistle','Brandt','Sorrel','Hask','Wren','Odalys','Bjorn','Ketch','Marlow','Juniper','Fenn','Isolde','Corvin','Tamsin','Rurik'];
+const MALE_NAMES = { Rook: 1, Brandt: 1, Hask: 1, Bjorn: 1, Ketch: 1, Marlow: 1, Fenn: 1, Corvin: 1, Rurik: 1 };
 const BAND = [0xe2a93b,0xd0432f,0x4f8fd6,0xb9d86a,0xc274d6,0x49c3b6,0xe57f3a,0xdedede,0xd65a8e,0x9a8cf0];
 const SKIN = [0xe2a47c,0xc98a62,0xf0b890,0x9a6a48];
 const LOOKS = [
@@ -2761,7 +2744,7 @@ function makeActor(name, isBot, ci){
 }
 const player = makeActor(settings.name, false, 0);
 actors.push(player);
-for (let i = 0; i < 9; i++) actors.push(makeActor(BOT_NAMES[i], true, i + 1));
+for (let i = 0; i < 15; i++) actors.push(makeActor(BOT_NAMES[i], true, i + 1));
 
 function findSpawn(self){
   let bx = 0, bz = 20, bs = -1;
@@ -3280,9 +3263,8 @@ function endMatch(){
   $('resXpNote').textContent = (bonus ? fromKills + ' from kills, ' + bonus + (win === player ? ' for winning' : ' for a top-three finish') : matchXp ? 'All from kills' : 'No kills this match')
     + (prog.level > before ? ' · Level ' + before + ' to ' + prog.level : '');
   showProg();
-  $('resBody').innerHTML = boardRows(list);
+  $('resBody').innerHTML = boardRows(list); $('resBody').closest('table').classList.toggle('many', list.length > 10);
   if (win === player) cgSafe(function(s){ return s.game.happytime(); });
-  resDoubled = false; $('adDouble').hidden = !CG.ok || !ADS || matchCoins <= 0;
   $('againBtn').textContent = 'Play again';
   setMode('results'); if (!ups) sfx('end');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -3294,7 +3276,7 @@ let boardOn = false;
 function showBoard(on){
   if (on && mode !== 'play') on = false;
   boardOn = on; $('board').hidden = !on;
-  if (on) { $('boardBody').innerHTML = boardRows(activeList()); $('boardSub').textContent = 'Most kills wins · ' + fmtTime(match.time) + ' left'; }
+  if (on) { const al = activeList(); $('boardBody').closest('table').classList.toggle('many', al.length > 10); $('boardBody').innerHTML = boardRows(al); $('boardSub').textContent = 'Most kills wins · ' + fmtTime(match.time) + ' left'; }
 }
 function fmtTime(t){ t = Math.max(0, Math.ceil(t)); return ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0'); }
 const ARROW_SVG = '<svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><rect x="2" y="3.4" width="18" height="1.2" fill="rgba(255,255,255,.7)"/><path d="M19 1 L26 4 L19 7 Z" fill="#ffffff"/><path d="M0 4 L3 1 L7 1 L5 4 L7 7 L3 7 Z" fill="#ffcc5c"/></svg>';
@@ -3377,7 +3359,7 @@ function updateNote(){
   const om = document.querySelector('input[name="online"]:checked'), online = NET.avail && (!om || om.value !== 'off');
   $('botsField').hidden = online;
   $('lobbyNote').textContent = online
-    ? 'Quick match drops you into a live 8-archer match on this map; bots fill the empty spots. Or pick a server from the browser, or host your own with your own rules.'
+    ? 'Quick match drops you into a live match of up to 16 players on this map; bots keep it busy until it fills up. Or pick a server from the list, or host your own with your own rules.'
     : 'Practice: the other ' + n + ' archers are bots. Matches last 8 minutes and the most kills wins.';
   $('playBtn').textContent = online ? 'Quick match' : 'Play practice';
   $('serverRow').hidden = !NET.avail;
@@ -3929,7 +3911,7 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(app);
    moves their own archer and judges their own arrow hits, which the host turns into damage for everyone.
    Rooms are found by name through the free PeerJS cloud; every player also has a personal peer id, so when the
    host drops, the earliest joiner takes over and the rest reconnect to them. Bots fill every empty spot. */
-const NET_SLOTS = 8, NET_MATCH = 480, NET_LATE = 60;          // 8 archers, 8-minute matches, no joining in the last minute
+const NET_SLOTS = 16, NET_FILL = 10, NET_MATCH = 480, NET_LATE = 60;   // up to 16 players; bots top a match up to 10 archers; 8-minute rounds; no joining in the last minute
 // how a room is set up: quick-match rooms use the defaults, hosted servers pick their own
 function netDefaultCfg(){ return { name: '', map: MAP_ID, len: NET_MATCH, max: NET_SLOTS, bots: true, pw: '', custom: false }; }
 const NET = {
@@ -3962,6 +3944,8 @@ function lookActor(a, s, sl){
 // give every slot its actor, name and role
 function netAssign(){
   for (let i = 1; i < actors.length; i++) actors[i].active = false;
+  const humans = NET.slots.filter(Boolean).length, fill = !NET.cfg || NET.cfg.bots ? Math.min(NET.cfg ? NET.cfg.max : NET_SLOTS, NET_FILL) : 0;
+  let botsLeft = Math.max(0, fill - humans);
   for (let s = 0; s < NET_SLOTS; s++) {
     const a = slotActor(s), sl = NET.slots[s];
     a.slot = s; a.active = true;
@@ -3969,8 +3953,8 @@ function netAssign(){
     if (sl) { a.isBot = false; a.remote = true; a.name = sl.n; a.level = sl.lv; lookActor(a, s, sl); }
     else {
       const was = a.remote; a.isBot = true; a.remote = false; a.name = BOT_NAMES[s]; if (was) { a.target = null; a.wpT = 0; } lookActor(a, s, null);
-      if (NET.cfg && !NET.cfg.bots) { a.active = false; a.alive = false; a.kills = 0; a.deaths = 0; }
-      else if (!a.alive && !a.respawnT) a.respawnT = 1;
+      if (botsLeft <= 0) { a.active = false; a.alive = false; a.kills = 0; a.deaths = 0; }
+      else { botsLeft--; if (!a.alive && !a.respawnT) a.respawnT = 1; }
     }
   }
   hudDirty = true; netChip();
@@ -4302,70 +4286,32 @@ function netEndMatch(){                                                   // hos
   if (NET.host) netAll({ t: 'e' });
 }
 
-/* ================= CrazyGames SDK: ads, gameplay events, invites ================= */
-const ADS = false;   // the Basic Launch build ships with this off and the ad calls stripped
-const CG = { sdk: null, ok: false, adBusy: false, bannerT: -1e9, playing: false, room: '' };
-(function(){
-  try {
-    const s = window.CrazyGames && window.CrazyGames.SDK;
-    if (s && (s.environment === 'crazygames' || s.environment === 'local')) { CG.sdk = s; CG.ok = true; }
-  } catch (e) {}
-})();
-function cgSafe(fn){ if (!CG.ok) return; try { const r = fn(CG.sdk); if (r && r.catch) r.catch(function(){}); } catch (e) {} }
-function cgGameplay(on){ if (on === CG.playing) return; CG.playing = on; cgSafe(function(s){ return on ? s.game.gameplayStart() : s.game.gameplayStop(); }); }
-function cgMuted(){ try { return !!(CG.ok && CG.sdk.game.settings && CG.sdk.game.settings.muteAudio); } catch (e) { return false; } }
-function outVol(){ return CG.adBusy || cgMuted() ? 0 : settings.vol; }   // the portal's mute wins over the volume slider
+/* ================= invites: a link to this page that drops friends into your room ================= */
+const ADS = false;
+const CG = { ok: false, adBusy: false };
+function cgSafe(){}
+function cgGameplay(){}
+function outVol(){ return settings.vol; }
 function cgMute(){ if (master && AC) master.gain.setTargetAtTime(outVol(), AC.currentTime, 0.02); }
-// a rewarded ad: the reward only comes when the ad actually finished
-function cgRewarded(onReward){
-  if (!CG.ok || !ADS) return;
-  if (CG.adBusy) return; CG.adBusy = true;
-  const done = function(ok){ CG.adBusy = false; cgMute(); if (ok) onReward(); };
-  try {
-    
-  } catch (e) { done(false); }
-}
-function cgBanner(show){
-  const el = $('cgBanner'); if (!el) return;
-  if (!show || !CG.ok || !ADS) { el.hidden = true; if (ADS) cgSafe(function(s){ return s.banner.clearAllBanners(); }); return; }
-  if (app.clientWidth < 820 || app.clientHeight < 420) { el.hidden = true; return; }   // no room beside the menu: no banner rather than one on top of it
-  const wide = app.clientWidth >= 1230 && app.clientHeight >= 560;
-  el.style.width = (wide ? 728 : 320) + 'px'; el.style.height = (wide ? 90 : 50) + 'px'; el.hidden = false;
-  const now = performance.now(); if (now - CG.bannerT < 21000) return; CG.bannerT = now;
-  
-}
-let cgJoin = null;   // a friend's room picked from the CrazyGames UI while the game was already open
+function cgBanner(){}
+function cgRoomSync(){}
 function cgInviteData(){
-  if (cgJoin) return cgJoin;
-  if (!CG.ok) return null;
-  try {
-    const g = CG.sdk.game, rid = g.getInviteParam('rid');
-    if (rid) return { rid: rid, pw: g.getInviteParam('pw') || '', map: g.getInviteParam('map') };
-    const r = g.getInviteParam('room'); if (r != null) return { room: r, map: g.getInviteParam('map') };
-  } catch (e) {}
+  try { const q = new URLSearchParams(location.search), rid = q.get('join'); if (rid) return { rid: rid, pw: q.get('pw') || '', map: q.get('map') }; } catch (e) {}
   return null;
 }
-function cgInviteRoom(){ const d = cgInviteData(); if (d && d.room != null && d.map === MAP_ID) return Math.max(0, Math.min(23, d.room | 0)); return null; }
-function cgRoomNum(){ return NET.roomId ? NET.roomId.slice(NET.base.length) : ''; }
-// tell CrazyGames which room we are in and whether friends can still come in
-function cgRoomSync(force){
-  if (!CG.ok || !NET.on) return;
-  const humans = NET.slots.filter(Boolean).length, joinable = humans < NET_SLOTS && (match.over || match.time > NET_LATE);
-  const key = NET.roomId + joinable;
-  if (key === CG.room && !force) return; CG.room = key;
-  cgSafe(function(s){ return s.game.updateRoom({ roomId: NET.roomId, isJoinable: joinable, inviteParams: netInviteParams() }); });
-}
+function cgInviteRoom(){ return null; }
 function cgRoom(on){
-  for (const id of ['invitePause', 'inviteRes']) { const b = $(id); if (b) b.hidden = !(on && CG.ok); }
-  const h = $('inviteHint'); if (h) h.hidden = !(on && CG.ok);
-  if (on) { cgJoin = null; cgRoomSync(true); }
-  else { CG.room = ''; cgSafe(function(s){ return s.game.leftRoom(); }); }
+  for (const id of ['invitePause', 'inviteRes']) { const b = $(id); if (b) b.hidden = !on; }
+  const h = $('inviteHint'); if (h) h.hidden = !on;
 }
-// copy a CrazyGames invite link for this room; the buttons live on the pause and results screens (the mouse is free there)
+function inviteLink(){
+  const p = netInviteParams(), q = new URLSearchParams({ join: p.rid, map: p.map }); if (p.pw) q.set('pw', p.pw);
+  return location.origin + location.pathname + '?' + q.toString();
+}
+// copy an invite link for this room; the buttons live on the pause and results screens (the mouse is free there)
 function cgInvite(btn){
-  if (!CG.ok || !NET.on) return;
-  let link = '';
-  try { link = CG.sdk.game.inviteLink(netInviteParams()); } catch (e) { return; }
+  if (!NET.on) return;
+  const link = inviteLink();
   const say = function(t){
     if (btn && btn.tagName) { const old = btn.dataset.label || btn.textContent; btn.dataset.label = old; btn.textContent = t; setTimeout(function(){ btn.textContent = old; }, 2200); }
     toast(t);
@@ -4512,39 +4458,13 @@ $('hsBack').addEventListener('click', hsClose);
 $('hostForm').addEventListener('submit', function(e){ e.preventDefault(); hsStart(); });
 if (!NET.avail) $('serverRow').hidden = true;
 
-let resDoubled = false;
-$('adDouble').addEventListener('click', function(){
-  if (resDoubled || matchCoins <= 0) return;
-  cgRewarded(function(){ resDoubled = true; prog.coins += matchCoins; saveProg(); $('resCoins').textContent = '+' + (matchCoins * 2); $('adDouble').hidden = true; showProg(); toast('Coins doubled'); });
-});
-const AD_COINS = 25;
-function adCoins(){ cgRewarded(function(){ prog.coins += AD_COINS; saveProg(); showProg(); const c = $('chestCoins'); if (c) c.textContent = prog.coins; toast('+' + AD_COINS + ' coins'); }); }
-$('adCoinsChest').addEventListener('click', adCoins);
-$('adCoinsMenu').addEventListener('click', adCoins);
-$('adCoinsChest').hidden = $('adCoinsMenu').hidden = !CG.ok || !ADS;
 // a click anywhere wakes the sound if the game started itself (invite or instant multiplayer)
 document.addEventListener('pointerdown', function(){ try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) {} });
-function cgPlayOnline(){ if (!NET.avail) return; settings.online = true; fillForm(); initAudio(); go(); }
 function cgStartup(){
-  if (!CG.ok) return;
-  cgSafe(function(s){ return s.game.addSettingsChangeListener(function(){ cgMute(); }); });
-  // show the player's CrazyGames username in game, unless they picked a name themselves
-  cgSafe(function(s){ return s.user && s.user.getUser && s.user.getUser().then(function(u){ if (u && u.username && settings.name === 'You') { settings.name = String(u.username).slice(0, 14); player.name = settings.name; fillForm(); } }); });
-  // a friend picked our room from the CrazyGames UI while we are already in the game
-  cgSafe(function(s){ return s.game.addJoinRoomListener(function(p){
-    if (!p || (p.room == null && !p.rid) || !NET.avail) return;
-    if (p.rid) { if (mode !== 'menu') toMenu(); initAudio(); netJoinDirect(String(p.rid), p.pw || '', p.map); return; }
-    cgJoin = { room: p.room, map: p.map };
-    if (p.map === 'forest' || p.map === 'desert') settings.map = p.map;
-    if (mode !== 'menu') toMenu();
-    cgPlayOnline();
-  }); });
-  // started from an invite link, or "play with friends": straight into an online room
-  const inv = cgInviteData();
-  if (inv && (inv.map === 'forest' || inv.map === 'desert')) settings.map = inv.map;
-  let instant = false; try { instant = !!CG.sdk.game.isInstantMultiplayer; } catch (e) {}
-  if (inv && inv.rid) { initAudio(); netJoinDirect(String(inv.rid), inv.pw || '', inv.map); }
-  else if (inv || instant) cgPlayOnline();
+  // opened from an invite link: straight into that room
+  const inv = cgInviteData(); if (!inv || !NET.avail) return;
+  try { const q = new URLSearchParams(location.search); ['join', 'pw', 'map'].forEach(function(k){ q.delete(k); }); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (e) {}
+  initAudio(); netJoinDirect(String(inv.rid), inv.pw, inv.map);
 }
 $('invitePause').addEventListener('click', function(){ cgInvite(this); });
 $('inviteRes').addEventListener('click', function(){ cgInvite(this); });
@@ -4557,7 +4477,6 @@ window.addEventListener('beforeunload', function(){ try { netLeave(); } catch (e
 function boot(data){
   if (data && data.settings) loadSettings(data.settings);
   initPost(); fillForm(); useMap(settings.map); resize(); setupMatch(true); setMode('menu');
-  cgSafe(function(s){ return s.game.loadingStop(); });
   cgStartup();
   phStage(100, 'Ready');
   requestAnimationFrame(function(ts){ last = ts / 1000; frame(ts); });
@@ -4567,7 +4486,7 @@ try { if (hot && hot.snapshot) hot.snapshot(function(){ return { settings: setti
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 }
 // decode the embedded Blender models, then start; fall back to built-in shapes if anything fails
-cgBoot(function(){
+bootGame(function(){
   let started = false;
   const go = function(g){ if (started) return; started = true; phStage(68, 'Building the forest and the desert…'); setTimeout(function(){ main(g); }, 40); };
   try {
